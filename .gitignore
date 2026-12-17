@@ -4,3 +4,5 @@ dist
 
 .vercel
 .vercelignore
+.vercel
+.env*
