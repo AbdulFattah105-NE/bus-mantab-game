@@ -1,0 +1,8 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "mkdir -p dist && cp -r index.html css js dist/"
+  publish = "dist"
+
+[functions]
+  node_bundler = "esbuild"

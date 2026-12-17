@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="description" content="Bus Mantab for PC/Laptop: game simulasi bus jalan tol WebGL 3D realistis ala BUSSID. Jalur 2+2 lawan arah, Lampu Tembak, Telolet Basuri, dan POV Kabin Supir.">
+    <meta name="theme-color" content="#070b17">
+    <title>Bus Mantab for PC/Laptop</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="stage">
+        <div id="frame" data-mode="menu" data-orient="land">
+            <canvas id="glCanvas" aria-label="Game Bus Mantab for PC/Laptop"></canvas>
+            <canvas id="hudCanvas" aria-hidden="true"></canvas>
+
+            <!-- Tombol ikon kanan atas -->
+            <div id="topbtns">
+                <button type="button" class="ib play-only" id="hazardBtn" tabindex="-1" title="Lampu Hazard (W)">HAZ</button>
+                <button type="button" class="ib play-only" id="dimBtn" tabindex="-1" title="Lampu Tembak / DIM (R)">DIM</button>
+                <button type="button" class="ib play-only" id="povBtn" tabindex="-1" title="POV Supir di Kabin (V)">POV SUPIR</button>
+                <button type="button" class="ib play-only" id="camBtn" tabindex="-1" title="Ganti Kamera (C)">CHASE</button>
+                <button type="button" class="ib play-only" id="stroboBtn" tabindex="-1" title="Lampu Strobo (L)">LED</button>
+                <button type="button" class="ib play-only amber-ib" id="hornBtn" tabindex="-1" title="Klakson Telolet Basuri (T)">&#9834;</button>
+                <button type="button" class="ib play-only" id="pauseBtn" tabindex="-1" title="Jeda (P)">II</button>
+                <button type="button" class="ib" id="muteBtn" tabindex="-1" title="Suara (M)">&#9835;</button>
+            </div>
+
+            <!-- Menu Utama / Garasi Showroom 3D -->
+            <section id="menu" class="screen">
+                <header class="menu-top">
+                    <div class="logo">
+                        BUS <span>MANTAB</span>
+                        <small>For PC / Laptop &bull; Jonggol &rarr; Sentul</small>
+                    </div>
+                    <div class="stats-row">
+                        <button type="button" class="stat-btn" id="hallBtn" tabindex="-1" title="Rekaman Jejak Pemenang Rekor Terlama di Netlify">&#127942; Rekor Terlama <b id="champTxt">...</b></button>
+                        <span>Rekor <b id="bestTxt">0</b></span>
+                        <span>Koin <b id="walletTxt">0</b></span>
+                    </div>
+                </header>
+
+                <!-- Area tengah terbuka agar Showroom Bus 3D dengan refleksi lantai tampil penuh -->
+                <div class="menu-stage">
+                    <div id="garageTools" class="garage-tools">
+                        <div class="livery-wrap">
+                            <span class="lbl">LIVERY PO</span>
+                            <div id="liveries" class="liveries"></div>
+                        </div>
+                        <div class="preview-btns">
+                            <button type="button" class="pill-btn" id="gCabinBtn" tabindex="-1">POV SUPIR</button>
+                            <button type="button" class="pill-btn" id="gStroboBtn" tabindex="-1">STROBO</button>
+                            <button type="button" class="pill-btn amber" id="gTeloletBtn" tabindex="-1">TELOLET</button>
+                        </div>
+                    </div>
+                    <div class="drag-hint">Geser bus untuk putar 360&deg;</div>
+                </div>
+
+                <!-- Dock Garasi Bawah -->
+                <div class="menu-dock">
+                    <div id="cards"></div>
+                    <div class="dock-cta">
+                        <p id="menuMsg" class="msg">Pilih armada &amp; livery, lalu tancap gas!</p>
+                        <button type="button" id="startBtn" class="btn" tabindex="-1">MULAI JALAN</button>
+                        <p class="hint">
+                            <kbd>&larr;</kbd><kbd>&rarr;</kbd> Belok &bull;
+                            <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> Gas/Rem &bull;
+                            <kbd>Q</kbd>/<kbd>E</kbd> Sein &bull;
+                            <kbd>W</kbd> Hazard &bull;
+                            <kbd>R</kbd> Tembak &bull;
+                            <kbd>V</kbd> Kabin &bull;
+                            <kbd>T</kbd> Telolet
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Jeda -->
+            <section id="pause" class="screen modal hidden">
+                <div class="panel-box">
+                    <div class="over-title">JEDA</div>
+                    <p class="msg">Perjalanan dihentikan sementara.</p>
+                    <div class="row">
+                        <button type="button" id="resumeBtn" class="btn" tabindex="-1">LANJUT</button>
+                        <button type="button" id="restartPauseBtn" class="btn ghost" tabindex="-1">ULANGI</button>
+                        <button type="button" id="pauseMenuBtn" class="btn ghost" tabindex="-1">GARASI</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Game Over -->
+            <section id="over" class="screen modal hidden">
+                <div class="panel-box">
+                    <div class="over-title" id="overTitle">TABRAKAN!</div>
+                    <div class="over-score">
+                        <small>SKOR AKHIR</small>
+                        <b id="oScore">0</b>
+                        <em id="oNew" class="hidden">REKOR BARU!</em>
+                    </div>
+                    <div class="over-grid">
+                        <div><small>Waktu Bertahan</small><b id="oTime">00:00</b></div>
+                        <div><small>Jarak</small><b id="oDist">0 m</b></div>
+                        <div><small>Koin</small><b id="oCoins">0</b></div>
+                        <div><small>Kecepatan Maks</small><b id="oSpeed">0 km/j</b></div>
+                    </div>
+                    <div class="save-rec">
+                        <input type="text" id="driverName" maxlength="20" placeholder="Nama Sopir (cth: PO Putra)" autocomplete="off">
+                        <button type="button" id="saveRecordBtn" class="btn btn-sm" tabindex="-1">CATAT REKOR NETLIFY</button>
+                    </div>
+                    <p id="saveStatus" class="msg save-msg">Rekaman jejak pemenang rekor terlama disimpan online di Netlify.</p>
+                    <div class="row">
+                        <button type="button" id="againBtn" class="btn" tabindex="-1">MAIN LAGI</button>
+                        <button type="button" id="overHallBtn" class="btn ghost" tabindex="-1">&#127942; REKOR TERLAMA</button>
+                        <button type="button" id="menuBtn" class="btn ghost" tabindex="-1">GARASI</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Papan Rekaman Jejak Pemenang Rekor Terlama (Netlify Blobs) -->
+            <section id="hall" class="screen modal hidden">
+                <div class="panel-box hall-box">
+                    <div class="hall-head">
+                        <div class="over-title hall-title">&#127942; REKOR TERLAMA</div>
+                        <small class="hall-sub">Rekaman Jejak Live Netlify &bull; Peringkat Durasi Bertahan Terlama</small>
+                    </div>
+                    <div id="hallChamp" class="hall-champ">Memuat rekaman jejak dari Netlify...</div>
+                    <div id="hallList" class="hall-list"></div>
+                    <div class="row">
+                        <button type="button" id="hallRefreshBtn" class="btn ghost" tabindex="-1">SEGARKAN</button>
+                        <button type="button" id="hallCloseBtn" class="btn" tabindex="-1">TUTUP</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Kontrol sentuh ala BUSSID (hanya tampil saat pakai layar sentuh) -->
+            <div id="touch">
+                <button type="button" class="tb" id="tLeft" tabindex="-1">&#9664;</button>
+                <button type="button" class="tb" id="tRight" tabindex="-1">&#9654;</button>
+                <button type="button" class="tb tb-dim" id="tDim" tabindex="-1">DIM</button>
+                <button type="button" class="tb tb-telolet" id="tTelolet" tabindex="-1">TELOLET</button>
+                <button type="button" class="tb tb-brake" id="tBrake" tabindex="-1">REM</button>
+                <button type="button" class="tb tb-nitro" id="tNitro" tabindex="-1">NITRO</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/audio.js"></script>
+    <script src="js/textures3d.js"></script>
+    <script src="js/gl3d.js"></script>
+    <script src="js/models3d.js"></script>
+    <script src="js/world3d.js"></script>
+    <script src="js/game.js"></script>
+</body>
+
+</html>
