@@ -1,3 +1,6 @@
 .netlify
 node_modules
 dist
+
+.vercel
+.vercelignore
