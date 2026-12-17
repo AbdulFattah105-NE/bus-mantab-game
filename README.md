@@ -1,5 +1,8 @@
 # Bus Mantab — Game Bus Tol 3D di Browser
 
+🌐 **Live Demo (Utama + Rekor Global):** https://bus-mantab-for-pc-laptop.netlify.app  
+🌐 **Mirror (GitHub Pages):** https://abdulfattah105-ne.github.io/bus-mantab-game/
+
 Game simulasi bus jalan tol berbasis **WebGL 3D** (tanpa library game, tanpa install) yang jalan langsung di browser PC/Laptop. Dibuat sebagai proyek eksperimen *vibe coding* (dibantu AI) untuk belajar grafis 3D di web.
 
 ## Fitur
