@@ -587,16 +587,15 @@
                 putCone(-LANE_W, cz);
                 putCone(LANE_W, cz);
             }
-            // Taper miring di awal & akhir zona
+            // Taper miring simetris di awal & akhir zona (mengarahkan lajur 0 -> 1 dan lajur 3 -> 2)
             for (const [edgeZ, dirT] of [[zA, -1], [zB, 1]]) {
                 if (edgeZ > DRAW_DIST - 6) continue;
                 for (let i = 0; i < 5; i++) {
                     const tz = edgeZ + dirT * (4 - i) * 3.2;
                     if (tz < -12 || tz > DRAW_DIST - 6) continue;
-                    const txL = LANE_W + (4 - i) / 4 * (ROAD_HALF - LANE_W - 0.9);
-                    const txR = LANE_W - (4 - i) / 4 * (LANE_W - 0.9);
-                    putCone(-txL, tz);
-                    putCone(txR, tz);
+                    const tx = LANE_W + (4 - i) / 4 * (ROAD_HALF - LANE_W - 0.9);
+                    putCone(-tx, tz);
+                    putCone(tx, tz);
                 }
             }
         }

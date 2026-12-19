@@ -491,9 +491,9 @@
         g.texts.push({ x, y, z, txt, color: color || '#fff', life: 1.1 });
     }
 
-    // Zona penyempitan jalan Jonggol -> Sentul: lajur 0 & 2 ditutup (tersisa lajur 1 = searah, lajur 3 = lawan arah)
+    // Zona penyempitan jalan Jonggol -> Sentul: lajur 0 & 3 ditutup kerucut (tersisa lajur 1 = searah, lajur 2 = lawan arah)
     function laneBlockedAt(g, lane, m, margin) {
-        if (g.zoneA == null || (lane !== 0 && lane !== 2)) return false;
+        if (g.zoneA == null || (lane !== 0 && lane !== 3)) return false;
         const mg = margin || 0;
         return m >= g.zoneA - mg && (g.zoneB == null || m <= g.zoneB + mg);
     }
@@ -620,8 +620,8 @@
             cands.push({ lane: 1, x: Math.min(laneX(2), p.x + minClr + 0.15) });
         }
         for (const c of cands) {
-            if (c.x < -LANE_W - 0.2 && laneBlockedAt(g, 0, g.meters + a.z + 10, 8)) continue;
-            if (c.x > 0 && c.x < LANE_W && laneBlockedAt(g, 2, g.meters + a.z + 10, 8)) continue;
+            if (c.x < -LANE_W + a.w * 0.5 && laneBlockedAt(g, 0, g.meters + a.z + 10, 8)) continue;
+            if (c.x > LANE_W - a.w * 0.5 && laneBlockedAt(g, 3, g.meters + a.z + 10, 8)) continue;
             if (c.x < -ROAD_HALF + a.w * 0.5 - 0.6 || c.x > ROAD_HALF - a.w * 0.5) continue;
             if (Math.abs(c.x - p.x) < minClr) continue;
             const blocked = g.traffic.some(o =>
@@ -643,8 +643,8 @@
             dir = 1;
             spd = AMB_SPEED;
         } else {
-            // Pemain sudah ngebut >= 110 km/j -> Ambulance melesat kencang di jalur lawan arah (lajur 2 atau 3)
-            lane = laneBlockedAt(g, 2, g.meters + 225, 40) ? 3 : (Math.random() < 0.5 ? 2 : 3);
+            // Pemain sudah ngebut >= 110 km/j -> Ambulance melesat kencang di jalur lawan arah (lajur 2 saat sempit, atau 2/3 saat normal)
+            lane = laneBlockedAt(g, 3, g.meters + 225, 40) ? 2 : (Math.random() < 0.5 ? 2 : 3);
             z = 225;
             dir = -1;
             spd = -AMB_SPEED;
@@ -682,8 +682,13 @@
             const wave = Math.random() < 0.4;
             const n = 5;
             for (let i = 0; i < n; i++) {
+                const cz = spawnZ + i * 5.2;
                 const off = wave ? Math.sin(i / (n - 1) * Math.PI) * LANE_W * 0.45 * (lane < 2 ? 1 : -1) : 0;
-                g.pickups.push({ type: 'coin', x: x + off, z: spawnZ + i * 5.2, ph: rand(0, TAU) });
+                let cx = x + off;
+                if (laneBlockedAt(g, 0, g.meters + cz, 16)) {
+                    cx = clamp(cx, -LANE_W + 0.9, LANE_W - 0.9);
+                }
+                g.pickups.push({ type: 'coin', x: cx, z: cz, ph: rand(0, TAU) });
             }
             g.reserved = { lane, until: g.meters + 55 };
         } else {
@@ -790,6 +795,12 @@
             // Menit ke-1: jalan Jonggol-Sentul menyempit jadi 1 kiri + 1 kanan (lawan arah)
             if (g.zoneA == null && g.elapsed >= g.nextNarrow) {
                 g.zoneA = g.meters + 100;
+                // Geser koin/pickup yang sudah terlanjur spawn di lajur 0/3 dalam zona sempit ke dalam kerucut (lajur 1/2)
+                for (const pk of g.pickups) {
+                    if (g.meters + pk.z >= g.zoneA - 12) {
+                        pk.x = clamp(pk.x, -LANE_W + 0.9, LANE_W - 0.9);
+                    }
+                }
                 floatText(g, g.p.x, g.v.h + 1.2, g.p.z + 8, '⚠ JALAN MENYEMPIT 100 m LAGI!', '#fbbf24');
             }
             // Menit ke-2: jalan normal 4 jalur lagi
@@ -881,7 +892,7 @@
         const inZone = g.zoneA != null && g.meters >= g.zoneA && (g.zoneB == null || g.meters <= g.zoneB);
         g.roadNarrow = inZone;
         if (inZone && !g.over) {
-            const zMin = -LANE_W + v.w * 0.5 + 0.2, zMax = ROAD_HALF - v.w * 0.5 - 0.25;
+            const zMin = -LANE_W + v.w * 0.5 + 0.2, zMax = LANE_W - v.w * 0.5 - 0.2;
             const outside = p.x < zMin - 0.01 || p.x > zMax + 0.01;
             if (outside && !g.zoneIn) {
                 // Baru masuk zona sempit: digiring halus ke lajur 1/2
@@ -1029,16 +1040,16 @@
             const t = g.traffic[i];
             t.z -= (p.speed - t.s) * dt;
 
-            // Lajur 0 & 2 ditutup: searah menyatu ke lajur 1, lawan arah di lajur 3 pindah ke lajur 4 (index 3)
-            if (g.zoneA != null && (t.lane === 0 || t.lane === 2) && t.kind !== 'cone' && t.kind !== 'ambulance' && !t.yieldMove && !(t.yieldStop > 0)) {
+            // Lajur 0 & 3 ditutup: searah di lajur 0 menyatu ke lajur 1, lawan arah di lajur 3 menyatu ke lajur 2 (di dalam kerucut)
+            if (g.zoneA != null && (t.lane === 0 || t.lane === 3) && t.kind !== 'cone' && !t.yieldMove && !(t.yieldStop > 0)) {
                 const mW = g.meters + t.z;
-                if (mW >= g.zoneA - 20 && (g.zoneB == null || mW <= g.zoneB + 20)) {
-                    const toLane = t.lane === 0 ? 1 : 3;
+                if (mW >= g.zoneA - 28 && (g.zoneB == null || mW <= g.zoneB + 20)) {
+                    const toLane = t.lane === 0 ? 1 : 2;
                     const toX = laneX(toLane);
                     const blockedMerge = g.traffic.some(o => o !== t && o.dir === t.dir && Math.abs(o.dx - toX) < 2.2 && Math.abs(o.z - t.z) < (o.len + t.len) * 0.5 + 9);
                     if (!blockedMerge) {
                         t.sw = null;
-                        t.yieldMove = { fromX: t.x, toX, dur: 0.8, t: 0, targetLane: toLane };
+                        t.yieldMove = { fromX: t.x, toX, dur: 0.72, t: 0, targetLane: toLane };
                         if (t.dir === 1) t.blink = Math.sign(toX - t.x) || 1;
                     } else if (Math.abs(t.z) > 25 && mW >= g.zoneA + 10 && (g.zoneB == null || mW <= g.zoneB - 10)) {
                         g.traffic.splice(i, 1);
@@ -1076,12 +1087,17 @@
                     if (!t.yieldMove) {
                         let targetX = null;
                         let targetLane = t.lane;
-                        if (t.lane === 2 || t.x < 3.5) {
-                            const busy3 = laneBlockedAt(g, 3, g.meters + t.z, 12) || g.traffic.some(o => o !== t && o.lane === 3 && Math.abs(o.z - t.z) < 15);
+                        const lane3Closed = laneBlockedAt(g, 3, g.meters + t.z, 14);
+                        if (lane3Closed) {
+                            // Di dalam zona jalan sempit: tetap di lajur 2 (jangan pernah keluar melewati kerucut kanan!)
+                            targetX = LANE_W - t.w * 0.5 - 0.14;
+                            targetLane = 2;
+                        } else if (t.lane === 2 || t.x < 3.5) {
+                            const busy3 = g.traffic.some(o => o !== t && o.lane === 3 && Math.abs(o.z - t.z) < 15);
                             targetX = busy3 ? (ROAD_HALF - t.w * 0.5 + 0.35) : laneX(3);
                             targetLane = 3;
                         } else {
-                            const busy2 = laneBlockedAt(g, 2, g.meters + t.z, 12) || g.traffic.some(o => o !== t && o.lane === 2 && Math.abs(o.z - t.z) < 16);
+                            const busy2 = g.traffic.some(o => o !== t && o.lane === 2 && Math.abs(o.z - t.z) < 16);
                             if (!busy2 && p.x > 3.2) {
                                 targetX = laneX(2);
                                 targetLane = 2;
@@ -1154,7 +1170,7 @@
                 const maxL = t.lane < 2 ? 1 : 3;
                 const dir = t.lane === minL ? 1 : -1;
                 const nl = t.lane + dir;
-                const clear = !g.traffic.some(o => o !== t && Math.abs(o.z - t.z) < 44);
+                const clear = !laneBlockedAt(g, nl, g.meters + t.z, 28) && !g.traffic.some(o => o !== t && Math.abs(o.z - t.z) < 44);
                 if (nl >= minL && nl <= maxL && clear) {
                     t.sw = { dir, warn: 1.05, move: 0.85, fromX: t.x };
                 }
